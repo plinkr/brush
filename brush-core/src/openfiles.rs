@@ -330,7 +330,7 @@ impl OpenFiles {
     pub const STDERR_FD: ShellFd = 2;
 
     /// First file descriptor available for non-stdio files.
-    const FIRST_NON_STDIO_FD: ShellFd = 3;
+    pub const FIRST_NON_STDIO_FD: ShellFd = 3;
     /// Maximum file descriptor number allowed.
     const MAX_FD: ShellFd = 1024;
 

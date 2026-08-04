@@ -230,6 +230,12 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         // Add in any open files provided.
         shell.open_files.update_from(options.fds.into_iter());
 
+        // Inherit any other open file descriptors from the parent process.
+        shell.open_files.update_from(
+            crate::sys::fd::try_iter_open_fds()
+                .filter(|(fd, _)| *fd >= openfiles::OpenFiles::FIRST_NON_STDIO_FD),
+        );
+
         // TODO(patterns): Without this a script that sets extglob will fail because we
         // parse the entire script with the same settings.
         shell.options.extended_globbing = true;

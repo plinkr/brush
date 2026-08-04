@@ -172,12 +172,21 @@ pub struct TrapHandler {
     pub source_info: crate::SourceInfo,
 }
 
+use std::collections::HashSet;
+use std::sync::Arc;
+
 /// Configuration for trap handlers in the shell.
 #[derive(Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TrapHandlerConfig {
     /// Registered handlers for traps; maps signal type to command.
     handlers: HashMap<TrapSignal, TrapHandler>,
+    /// Pending signals received from the OS.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pending_signals: Arc<std::sync::Mutex<Vec<TrapSignal>>>,
+    /// Set of signals currently being listened to at OS level.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    listened_signals: Arc<std::sync::Mutex<HashSet<TrapSignal>>>,
 }
 
 impl TrapHandlerConfig {
@@ -186,6 +195,15 @@ impl TrapHandlerConfig {
         self.handlers
             .iter()
             .map(|(signal, handler)| (*signal, handler))
+    }
+
+    /// Takes any pending trapped signals received from OS.
+    pub fn take_pending_signals(&self) -> Vec<TrapSignal> {
+        if let Ok(mut pending) = self.pending_signals.lock() {
+            std::mem::take(&mut *pending)
+        } else {
+            Vec::new()
+        }
     }
 
     /// Tries to find the handler associated with the given signal.
@@ -215,6 +233,14 @@ impl TrapHandlerConfig {
         command: String,
         source_info: crate::SourceInfo,
     ) {
+        if let TrapSignal::Signal(sig) = signal_type {
+            if let Ok(mut listened) = self.listened_signals.lock() {
+                if listened.insert(signal_type) {
+                    sys::signal::register_signal_listener(sig, self.pending_signals.clone());
+                }
+            }
+        }
+
         let _ = self.handlers.insert(
             signal_type,
             TrapHandler {

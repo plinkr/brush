@@ -211,6 +211,9 @@ impl Execute for ast::Program {
         let mut result = ExecutionResult::success();
 
         for command in &self.complete_commands {
+            if let Some(trap_result) = shell.check_pending_traps(params).await? {
+                return Ok(trap_result);
+            }
             // Execute the command and handle any errors without immediately propagating them.
             // This allows interactive shells to continue executing subsequent commands even after
             // errors.
@@ -246,6 +249,9 @@ impl Execute for ast::CompoundList {
         let mut result = ExecutionResult::success();
 
         for ast::CompoundListItem(ao_list, sep) in &self.0 {
+            if let Some(trap_result) = shell.check_pending_traps(params).await? {
+                return Ok(trap_result);
+            }
             let run_async = matches!(sep, ast::SeparatorOperator::Async);
 
             if run_async {
@@ -1013,6 +1019,10 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
         condition_params.suppress_errexit = true;
 
         loop {
+            if let Some(trap_result) = shell.check_pending_traps(params).await? {
+                result = trap_result;
+                break;
+            }
             let condition_result = test_condition.execute(shell, &condition_params).await?;
 
             // Update status for condition

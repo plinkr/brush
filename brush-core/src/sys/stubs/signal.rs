@@ -46,6 +46,12 @@ pub fn kill_process(
     Err(error::ErrorKind::NotSupportedOnThisPlatform("killing process").into())
 }
 
+pub(crate) fn register_signal_listener(
+    _signal: sys::signal::Signal,
+    _pending_signals: std::sync::Arc<std::sync::Mutex<Vec<traps::TrapSignal>>>,
+) {
+}
+
 pub(crate) fn lead_new_process_group() -> Result<(), error::Error> {
     Ok(())
 }

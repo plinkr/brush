@@ -35,6 +35,26 @@ pub fn kill_process(
     Ok(())
 }
 
+pub(crate) fn register_signal_listener(
+    signal: sys::signal::Signal,
+    pending_signals: std::sync::Arc<std::sync::Mutex<Vec<traps::TrapSignal>>>,
+) {
+    let sig_num = signal as i32;
+    let sig_kind = tokio::signal::unix::SignalKind::from_raw(sig_num);
+    if let Ok(mut stream) = tokio::signal::unix::signal(sig_kind) {
+        tokio::spawn(async move {
+            while stream.recv().await.is_some() {
+                if let Ok(mut pending) = pending_signals.lock() {
+                    let trap_sig = traps::TrapSignal::Signal(signal);
+                    if !pending.contains(&trap_sig) {
+                        pending.push(trap_sig);
+                    }
+                }
+            }
+        });
+    }
+}
+
 pub(crate) fn lead_new_process_group() -> Result<(), error::Error> {
     nix::unistd::setpgid(nix::unistd::Pid::from_raw(0), nix::unistd::Pid::from_raw(0))?;
     Ok(())

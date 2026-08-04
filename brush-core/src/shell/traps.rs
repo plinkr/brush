@@ -15,6 +15,22 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         Ok(())
     }
 
+    /// Checks for and executes any pending OS trap signals.
+    pub(crate) async fn check_pending_traps(
+        &mut self,
+        params: &ExecutionParameters,
+    ) -> Result<Option<ExecutionResult>, error::Error> {
+        tokio::task::yield_now().await;
+        let pending = self.traps.take_pending_signals();
+        for signal in pending {
+            let result = self.invoke_trap_handler(signal, params).await?;
+            if !result.is_normal_flow() {
+                return Ok(Some(result));
+            }
+        }
+        Ok(None)
+    }
+
     /// Invokes the handler registered for `signal`, if any.
     ///
     /// Behavior varies by signal type:
